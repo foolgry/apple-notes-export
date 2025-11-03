@@ -210,6 +210,7 @@ func readEntries() ([]Entry, error) {
 
 		batchEntries, err := processBatch(db, batch)
 		if err != nil {
+			log.Printf("处理批次 %d-%d 失败: %v", i+1, end, err)
 			continue
 		}
 
@@ -223,15 +224,19 @@ func readEntries() ([]Entry, error) {
 func processBatch(db *sql.DB, noteIDs []int64) ([]Entry, error) {
 	var entries []Entry
 
+	var processedCount int
 	for _, noteID := range noteIDs {
 		entry, err := getNoteEntry(db, noteID)
 		if err != nil {
+			log.Printf("处理笔记 ID %d 失败: %v", noteID, err)
 			continue
 		}
 		if entry != nil {
 			entries = append(entries, *entry)
+			processedCount++
 		}
 	}
+	log.Printf("批次处理完成，成功处理 %d/%d 条笔记", processedCount, len(noteIDs))
 
 	return entries, nil
 }
@@ -428,6 +433,7 @@ func getFileExtension(mimeType string) string {
 	case "image/webp":
 		return ".webp"
 	}
+	return ""
 }
 
 // trimExtension 移除文件名的扩展名
@@ -593,6 +599,9 @@ func extractInlineImages(db *sql.DB, noteID int64) ([]ImageInfo, error) {
 
 // writeEntries 将笔记写入文件
 func writeEntries(entries []Entry) error {
+	log.Printf("开始写入 %d 条笔记到文件", len(entries))
+
+	var successCount, errorCount int
 	for _, entry := range entries {
 		
 		// 创建文件夹
@@ -672,8 +681,10 @@ func writeEntries(entries []Entry) error {
 		}
 
 		log.Printf("成功导出笔记: %s (包含 %d 张图片)", filenameWithPath, len(entry.Images))
+		successCount++
 	}
 
+	log.Printf("笔记导出完成: 成功 %d 条，失败 %d 条", successCount, errorCount)
 	return nil
 }
 
@@ -744,7 +755,8 @@ func getFolderName(db *sql.DB, folderID int64) (string, error) {
 	var folderName sql.NullString
 	err := db.QueryRow(query, folderID).Scan(&folderName)
 	if err != nil {
-		return "", err
+		log.Printf("获取文件夹名称失败 (ID: %d): %v", folderID, err)
+		return config.Processing.DefaultFolder, nil // 返回默认文件夹而不是错误
 	}
 
 	if folderName.Valid && folderName.String != "" {

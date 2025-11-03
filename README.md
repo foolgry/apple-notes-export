@@ -1,150 +1,232 @@
-# Apple Notes 导出工具 (Go 版本)
+# Apple Notes 导出工具
 
-这是一个用 Go 语言编写的工具，用于从 Apple Notes 的 SQLite 数据库中提取笔记内容，并将其导出为纯文本文件。
+一个用 Go 语言编写的 Apple Notes 数据导出工具，可以将 Apple Notes 的笔记数据导出为 Markdown 格式文件，保持原有文件夹结构和时间戳。
 
 ## 功能特性
 
-- ✅ 读取 Apple Notes SQLite 数据库
-- ✅ 解压 GZIP 格式的笔记内容
-- ✅ 从 Apple 专有格式中提取纯文本
-- ✅ 保持原有文件夹结构
-- ✅ 保留笔记创建时间
-- ✅ 完善的错误处理和日志记录
-- ✅ 跨平台支持
+- 📱 **完整导出**: 从 Apple Notes 数据库中提取所有笔记内容
+- 📁 **保持结构**: 保持原有的文件夹组织结构
+- 🖼️ **图片支持**: 自动识别和处理笔记中的图片信息
+- 📝 **Markdown 格式**: 导出为标准 Markdown 格式，便于后续编辑
+- ⏰ **时间戳保持**: 保留笔记的原始创建时间
+- 🎛️ **灵活配置**: 支持配置文件和命令行参数
+- 📊 **进度反馈**: 实时显示处理进度
 
-## 环境要求
+## 安装
 
-- Go 1.21 或更高版本
-- Apple Notes 数据库文件 (`NoteStore.sqlite`)
-
-## 安装和使用
-
-### 1. 克隆或下载项目
+### 从源码编译
 
 ```bash
-git clone <repository-url>
+# 克隆仓库
+git clone https://github.com/yourusername/notes-import-go.git
 cd notes-import-go
+
+# 下载依赖
+go mod download
+
+# 编译
+go build -o notes-import main.go
 ```
 
-### 2. 安装依赖
+### 环境要求
 
-```bash
-go mod tidy
-```
+- Go 1.19 或更高版本
+- SQLite3 驱动 (自动下载)
 
-### 3. 准备数据库文件
+## 使用方法
 
-将 Apple Notes 的数据库文件 `NoteStore.sqlite` 放到 `input/` 目录下：
+### 1. 准备 Apple Notes 数据库
 
-```bash
-mkdir -p input
-# 将 NoteStore.sqlite 复制到 input/ 目录
-cp /path/to/NoteStore.sqlite input/
-```
+Apple Notes 的数据库通常位于以下位置：
 
-### 4. 运行程序
-
-```bash
-go run main.go
-```
-
-或者编译后运行：
-
-```bash
-go build -o notes-import
-./notes-import
-```
-
-### 5. 查看结果
-
-笔记将被导出到 `output/` 目录，按照原有文件夹结构组织。
-
-## 输出格式
-
-- **目录结构**: `output/原文件夹名/`
-- **文件命名**: `{ID} - {标题}.txt`
-- **文件时间**: 保持笔记的创建时间
-- **编码**: UTF-8
-
-## 项目结构
-
-```
-notes-import-go/
-├── main.go          # 主程序文件
-├── go.mod           # Go 模块文件
-├── go.sum           # 依赖校验文件
-├── input/           # 输入目录（存放 NoteStore.sqlite）
-├── output/          # 输出目录（导出的笔记文件）
-└── README.md        # 项目说明
-```
-
-## 技术实现
-
-### 数据库查询
-
-程序使用以下 SQL 查询从 Apple Notes 数据库中提取数据：
-
-```sql
-SELECT
-    Z.Z_PK as key,
-    _FOLDER.ZTITLE2 as folder,
-    NOTEDATA.ZDATA as data,
-    Z.ZCREATIONDATE1 as date,
-    Z.ZTITLE1 as title
-FROM ZICCLOUDSYNCINGOBJECT as Z
-INNER JOIN ZICCLOUDSYNCINGOBJECT AS _FOLDER ON Z.ZFOLDER = _FOLDER.Z_PK
-INNER JOIN ZICNOTEDATA as NOTEDATA ON Z.ZNOTEDATA = NOTEDATA.Z_PK
-WHERE Z.Z_ENT = 8;
-```
-
-### 数据处理流程
-
-1. **连接数据库**: 使用 `mattn/go-sqlite3` 驱动连接 SQLite 数据库
-2. **查询数据**: 执行 SQL 查询获取笔记元数据和压缩内容
-3. **日期转换**: 将 Core Date 格式转换为 Unix 时间戳
-4. **解压缩**: 使用标准库 `compress/gzip` 解压数据
-5. **内容解析**: 通过特定的字节序列定位实际文本内容
-6. **文件输出**: 按文件夹结构创建文本文件并设置时间戳
-
-### 错误处理
-
-- 数据库连接失败检查
-- 文件系统操作异常处理
-- 数据解析错误捕获
-- 详细的日志输出
-
-## 注意事项
-
-1. **数据库文件**: 需要从 macOS 系统中获取 `NoteStore.sqlite` 文件
-2. **权限**: 确保程序有读写输入输出目录的权限
-3. **备份**: 建议在操作前备份原始数据库文件
-4. **编码**: 所有输出文件使用 UTF-8 编码
-
-## 获取 NoteStore.sqlite 文件
-
-在 macOS 上，Apple Notes 的数据库通常位于：
-
+**macOS:**
 ```
 ~/Library/Group Containers/group.com.apple.notes/NoteStore.sqlite
 ```
 
-**注意**: 访问此文件可能需要管理员权限，并且建议先备份原始文件。
+**注意**:
+- 建议先复制数据库文件到工作目录，避免损坏原始数据
+- 如果 Notes 正在运行，请先退出应用以释放数据库锁定
 
-## 与原版对比
+### 2. 基本使用
 
-| 特性 | Groovy 原版 | Go 版本 |
-|------|-------------|---------|
-| 性能 | 中等 | 更高 |
-| 跨平台 | 需要 Java 环境 | 单一二进制文件 |
-| 依赖 | Gradle, SQLite JDBC | 仅 SQLite 驱动 |
-| 错误处理 | 基础 | 更完善 |
-| 日志记录 | Logback | 标准库 log |
-| 部署 | 需要 JRE | 单文件部署 |
+```bash
+# 使用默认配置
+./notes-import
+
+# 指定自定义路径
+./notes-import -input ./my-notes -output ./export -media ./media-files
+
+# 使用自定义配置文件
+./notes-import -config my-config.json
+```
+
+### 3. 配置选项
+
+#### 配置文件 (config.json)
+
+```json
+{
+  "database": {
+    "main_path": "input/NoteStore.sqlite",
+    "backup_path": "input/NoteStore_backup.sqlite",
+    "connection_string_template": "%s?cache=shared&mode=rwc"
+  },
+  "paths": {
+    "input_dir": "input",
+    "output_dir": "output",
+    "media_base_dir": "./media"
+  },
+  "processing": {
+    "batch_size": 50,
+    "default_folder": "未分类",
+    "default_title": "无标题"
+  },
+  "debug": {
+    "enabled": false,
+    "specific_note_id": 0
+  },
+  "export": {
+    "format": "markdown",
+    "include_images": true,
+    "preserve_timestamps": true
+  }
+}
+```
+
+#### 命令行参数
+
+```bash
+./notes-import [选项]
+
+选项:
+  -config string     配置文件路径 (默认 "config.json")
+  -input string      输入目录（覆盖配置文件）
+  -output string     输出目录（覆盖配置文件）
+  -media string      媒体文件目录（覆盖配置文件）
+  -batch-size int    批次大小（覆盖配置文件）
+  -debug             启用调试模式
+```
+
+## 输出结构
+
+导出的文件将按照以下结构组织：
+
+```
+output/
+├── 文件夹1/
+│   ├── 123 - 笔记标题.md
+│   ├── 124 - 另一篇笔记.md
+│   └── images/
+│       ├── image1.jpg
+│       └── image2.png
+├── 文件夹2/
+│   ├── 125 - 第三个笔记.md
+│   └── images/
+└── 未分类/
+    └── 126 - 无标题笔记.md
+```
+
+每个 Markdown 文件包含：
+
+- 笔记标题
+- 创建时间
+- 所属文件夹
+- 笔记内容
+- 图片引用（如果有）
+
+## 常见问题
+
+### Q: 找不到数据库文件
+
+**A:** 请确认：
+1. Apple Notes 已经退出
+2. 数据库路径正确
+3. 文件权限允许读取
+
+### Q: 导出的图片无法显示
+
+**A:** 检查：
+1. `media_base_dir` 配置是否指向正确的媒体文件目录
+2. 图片文件是否存在于指定路径
+3. 文件权限是否允许读取
+
+### Q: 某些笔记内容为空
+
+**A:** 可能原因：
+1. 笔记只包含图片没有文字
+2. 笔记数据损坏
+3. 权限问题导致无法读取某些数据
+
+### Q: 程序运行缓慢
+
+**A:** 可以：
+1. 调整 `batch_size` 参数
+2. 使用 SSD 存储数据库文件
+3. 关闭其他占用资源的程序
+
+## 开发
+
+### 项目结构
+
+```
+notes-import-go/
+├── main.go              # 主程序
+├── config.json          # 默认配置文件
+├── go.mod              # Go 模块文件
+├── go.sum              # 依赖校验文件
+└── README.md           # 项目说明
+```
+
+### 贡献指南
+
+1. Fork 本仓库
+2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
+3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
+4. 推送到分支 (`git push origin feature/AmazingFeature`)
+5. 打开 Pull Request
+
+### 测试
+
+```bash
+# 运行测试
+go test ./...
+
+# 运行基准测试
+go test -bench=. ./...
+```
 
 ## 许可证
 
-MIT License
+本项目采用 MIT 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情。
 
-## 贡献
+## 免责声明
 
-欢迎提交 Issue 和 Pull Request！
+本工具仅用于个人数据备份和迁移。使用前请：
+
+1. **备份原始数据** - 建议先复制数据库文件
+2. **关闭 Notes 应用** - 避免数据冲突
+3. **测试小批量** - 先测试少量笔记导出效果
+
+作者不对因使用本工具造成的数据丢失负责。
+
+## 更新日志
+
+### v1.0.0
+- 初始版本发布
+- 支持基本的笔记导出功能
+- 图片信息识别
+- 配置文件支持
+- 命令行参数支持
+
+## 支持
+
+如果您遇到问题或有建议，请：
+
+1. 查看 [常见问题](#常见问题) 部分
+2. 搜索现有的 [Issues](https://github.com/foolgry/notes-import-go/issues)
+3. 创建新的 Issue 并提供详细信息
+
+---
+
+**注意**: 本工具为第三方工具，与 Apple Inc. 无关。Apple Notes 是 Apple Inc. 的注册商标。

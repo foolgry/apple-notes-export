@@ -22,7 +22,13 @@ go.work
 # Input and output directories
 input/
 output/
+media/
 *.log
+
+# Configuration files (keep examples)
+config.json
+config.yml
+config.yaml
 
 # OS generated files
 .DS_Store

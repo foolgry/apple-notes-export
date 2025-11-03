@@ -1,0 +1,26 @@
+{
+  "database": {
+    "main_path": "input/NoteStore.sqlite",
+    "backup_path": "input/NoteStore_backup.sqlite",
+    "connection_string_template": "%s?cache=shared&mode=rwc"
+  },
+  "paths": {
+    "input_dir": "input",
+    "output_dir": "output",
+    "media_base_dir": "./media"
+  },
+  "processing": {
+    "batch_size": 50,
+    "default_folder": "未分类",
+    "default_title": "无标题"
+  },
+  "debug": {
+    "enabled": false,
+    "specific_note_id": 0
+  },
+  "export": {
+    "format": "markdown",
+    "include_images": true,
+    "preserve_timestamps": true
+  }
+}
